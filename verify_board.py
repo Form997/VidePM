@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 from PIL import Image
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 from videpm import plan
 
@@ -18,7 +18,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as temp:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(Path(__file__).with_name("index.html").resolve().as_uri())
     page.set_input_files("#open", "demo.json")
-    page.wait_for_function('document.querySelectorAll("nav button").length===2')
+    expect(page.locator("nav button")).to_have_count(2)
     assert "132" in page.inner_text("#total")
     page.click("#down")
     page.select_option("#preset", "ngang")
@@ -28,15 +28,13 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as temp:
     picture = Path(temp) / "demo.png"
     Image.new("RGB", (100, 200), "teal").save(picture)
     page.set_input_files("#asset", str(picture))
-    page.wait_for_function('document.querySelector("#screen img")?.naturalWidth===100')
+    expect(page.locator("#screen img")).to_have_js_property("naturalWidth", 100)
     page.fill("#seconds", "2")
     page.set_input_files(
         "#open",
         {"name": "invalid.json", "mimeType": "application/json", "buffer": b"{}"},
     )
-    page.wait_for_function(
-        'document.querySelector("#status").innerText.includes("JSON")'
-    )
+    expect(page.locator("#status")).to_contain_text("Không thể mở JSON")
     assert page.locator("nav button").count() == 3
     with page.expect_download() as info:
         page.click("#save")
