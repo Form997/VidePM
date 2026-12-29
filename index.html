@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; media-src blob:; img-src blob:">
+<title>VidePM • Bàn dựng</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f1e7;color:#153d43;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1050px;margin:auto;padding:clamp(16px,4vw,48px)}
+header,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #cad2cb;padding-bottom:18px}h1{margin:0;font-size:27px;letter-spacing:-.04em}h1 i{color:#ac4924}
+.grid{display:grid;grid-template-columns:1fr 1.3fr;gap:30px;margin:20px 0}
+section{min-width:0}button,input,select,.file{font:inherit;border:1px solid #aabcb7;border-radius:8px;padding:9px 12px;color:inherit;background:#fff}
+label{display:grid;gap:4px;min-width:0}input{width:100%}button,select,.file{cursor:pointer}button:hover,.file:hover{border-color:#0b6868}
+button:disabled{opacity:.5;cursor:default}.primary,button[aria-current=true]{background:#125857;color:white}
+.file{position:relative;overflow:hidden}.file input{position:absolute;inset:0;opacity:0;cursor:pointer}.file:focus-within,:focus-visible{outline:3px solid #dc8626;outline-offset:2px}
+article{background:white;padding:18px;border-radius:14px;display:grid;gap:14px}
+small,p{font-size:14px}#monitor{height:clamp(260px,48vh,540px);display:grid;place-items:center;background:#d9e1d9;border-radius:16px;margin-bottom:15px;padding:12px}
+#screen{display:grid;place-items:center;overflow:hidden;max-width:100%;max-height:100%;background:#102f37;color:#fff4dc;font-weight:700;overflow-wrap:anywhere;line-height:1.2;position:relative}
+#screen strong{padding:9%;z-index:1}#screen strong:before{content:'';position:absolute;left:9%;top:14%;width:18%;height:1%;background:#efb558}
+#screen strong:after{content:'';position:absolute;border-radius:100%;width:36%;aspect-ratio:1;right:-7%;bottom:-13%;background:#db794c;box-shadow:0 0 0 18px #102f37,0 0 0 26px #29626a;z-index:-1}
+#screen video,#screen img{position:absolute;width:100%;height:100%;object-fit:contain;background:#000}
+#strip{display:flex;gap:7px;overflow:auto;padding:5px 2px;margin:6px 0 12px}
+#strip button{max-width:185px;min-width:108px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+#strip small{display:block;opacity:.9;margin-bottom:4px}#status{min-height:1.5em;font-weight:bold;color:#903d22}
+@media(max-width:720px){.grid{grid-template-columns:1fr;gap:12px}#monitor{height:31vh;min-height:205px}article{padding:12px}button,.file{padding:9px}}
+</style>
+<main>
+<header><h1>Vide<i>PM</i> <small> / Bàn dựng</small></h1>
+<div class="actions"><label class="file">Mở JSON<input id="open" type="file" accept=".json"></label><button id="save" class="primary">Lưu JSON</button></div></header>
+<div class="grid"><section>
+<div id="monitor"><div id="screen"></div></div>
+<div class="actions"><select aria-label="Tỉ lệ" id="preset"><option value="doc">Dọc 9∶16</option><option value="vuong">Vuông 1∶1</option><option value="ngang">Ngang 16∶9</option></select>
+<select aria-label="Khung hình mỗi giây" id="fps"><option>24</option><option>25</option><option>30</option><option>60</option></select>fps</div>
+<p id="total"></p>
+</section><section>
+<div class="actions"><button id="add">+ Thẻ chữ</button><label class="file">+ Ảnh hoặc phim<input id="asset" type="file" accept=".jpg,.png,.webp,.jpeg,.mp4,.mov,.webm,.mkv"></label></div>
+<nav aria-label="Thứ tự cảnh" id="strip"></nav>
+<article><label><span id="caption">Nội dung</span><input id="text" maxlength="140"></label>
+<label>Thời lượng (giây)<input id="seconds" type="number" min="0.01" step="any" max="120"></label>
+<div class="actions"><button id="up">← Trước</button><button id="down">Sau →</button><button id="remove">Xóa cảnh</button></div>
+</article>
+<p><label>Âm thanh chung (tùy chọn)<input id="audio" placeholder="Ví dụ  loi-doc.wav"></label></p>
+<div role="status" id="status"></div>
+</section></div>
+<p>Khung xem thử giúp chọn tỉ lệ. Vị trí chữ có thể khác bản xuất. JSON chỉ lưu đường dẫn, không chứa tư liệu. Đặt JSON cùng thư mục với các tệp đã chọn. Sau khi mở lại JSON, cảnh tư liệu chỉ hiện tên tệp.</p>
+<p>Xuất bản nháp bằng <code>python videpm.py du-an.json --draft -o xem.mp4</code>.</p>
+</main>
+<script src="board.js"></script>
+</html>
