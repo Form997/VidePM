@@ -22,11 +22,57 @@ def media_path(root, name):
     return path
 
 
+def valid_number(value, maximum):
+    return type(value) in (int, float) and 0 <= value <= maximum
+
+
+def bounds(clip, fps):
+    start = math.floor(clip["start"] * fps + 0.5)
+    return start, start + math.floor(clip["seconds"] * fps + 0.5)
+
+
+def check_lanes(data, root, fps):
+    for lane in ("titles", "a1", "a2"):
+        clips = data.get(lane)
+        if not isinstance(clips, list) or len(clips) > 100:
+            raise ValueError(f"Rãnh {lane} không hợp lệ.")
+        cursor = 0
+        for c in clips:
+            if not isinstance(c, dict) or not all(
+                valid_number(c.get(k), 900) for k in ("start", "seconds")
+            ):
+                raise ValueError("Thời gian không hợp lệ.")
+            start, end = bounds(c, fps)
+            if start < cursor or end <= start or end > fps * 900:
+                raise ValueError(f"Clip chồng nhau hoặc vượt giới hạn rãnh {lane}.")
+            cursor = end
+            if lane == "titles":
+                text = c.get("text")
+                if (
+                    c.get("kind") != "title"
+                    or not isinstance(text, str)
+                    or not text.strip()
+                    or len(text) > 140
+                    or "offset" in c
+                ):
+                    raise ValueError("Kiểm tra chữ phủ.")
+            else:
+                path = media_path(root, c.get("src"))
+                if (
+                    c.get("kind") != "audio"
+                    or path.suffix.lower()
+                    not in (".wav", ".m4a", ".mp3", ".flac", ".ogg")
+                    or not valid_number(c.get("offset", 0), 86400)
+                    or not valid_number(c.get("gain", 1), 1)
+                ):
+                    raise ValueError("Kiểm tra clip âm thanh.")
+
+
 def plan(source, draft=False):
     source = Path(source).resolve()
     data = json.loads(source.read_text(encoding="utf-8-sig"))
-    if not isinstance(data, dict) or data.get("format") != "videpm/1":
-        raise ValueError("Cần tệp videpm/1.")
+    if not isinstance(data, dict) or data.get("format") not in ("videpm/1", "videpm/2"):
+        raise ValueError("Cần tệp videpm/1 hoặc videpm/2.")
     fps, preset = data.get("fps", 24), data.get("preset", "doc")
     if type(fps) is not int or fps not in (24, 25, 30, 60):
         raise ValueError("FPS được hỗ trợ gồm 24, 25, 30, 60.")
@@ -71,7 +117,16 @@ def plan(source, draft=False):
             {"scene": i, "kind": scene["kind"], "start_frame": cursor, "frames": frames}
         )
         cursor += frames
+        if "offset" in scene and (
+            scene["kind"] != "video" or not valid_number(scene["offset"], 86400)
+        ):
+            raise ValueError("Điểm vào phim không hợp lệ.")
     audio = None
+    if data["format"] == "videpm/2":
+        if "audio" in data:
+            raise ValueError("Không dùng âm thanh chung trong videpm/2.")
+        check_lanes(data, source.parent, fps)
+        audio = [data["a1"], data["a2"]] if data["a1"] or data["a2"] else None
     if "audio" in data:
         audio = media_path(source.parent, data["audio"])
         if audio.suffix.lower() not in (".wav", ".m4a", ".mp3", ".flac", ".ogg"):
@@ -90,6 +145,31 @@ def plan(source, draft=False):
         paths,
         audio,
     )
+
+
+def font_file(font_path):
+    from PIL import ImageFont
+
+    candidates = (
+        [font_path]
+        if font_path
+        else [
+            "DejaVuSans-Bold.ttf",
+            "C:/Windows/Fonts/arialbd.ttf",
+            "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+        ]
+    )
+    for filename in candidates:
+        try:
+            ImageFont.truetype(filename, 20)
+            break
+        except OSError:
+            continue
+    else:
+        raise ValueError(
+            "Không tìm thấy font. Dùng --font với tệp TTF hỗ trợ tiếng Việt."
+        )
+    return filename
 
 
 def card(text, size, path, font_path=None):
@@ -117,25 +197,7 @@ def card(text, size, path, font_path=None):
     draw.ellipse(
         (w - 0.29 * m, h - 0.23 * m, w + 0.07 * m, h + 0.13 * m), fill="#db794c"
     )
-    candidates = (
-        [font_path]
-        if font_path
-        else [
-            "DejaVuSans-Bold.ttf",
-            "C:/Windows/Fonts/arialbd.ttf",
-            "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
-        ]
-    )
-    for filename in candidates:
-        try:
-            ImageFont.truetype(filename, 20)
-            break
-        except OSError:
-            continue
-    else:
-        raise ValueError(
-            "Không tìm thấy font. Dùng --font với tệp TTF hỗ trợ tiếng Việt."
-        )
+    filename = font_file(font_path)
     for fs in range(int(m * 0.11), max(9, m // 30), -2):
         font = ImageFont.truetype(filename, fs)
         lines, row = [], ""
@@ -175,6 +237,124 @@ def command(args, timeout=600):
     return result.stdout
 
 
+def subtitle(text, width, path, font_path):
+    from PIL import Image, ImageDraw, ImageFont
+
+    size = round(width * 0.04)
+    face = ImageFont.truetype(font_file(font_path), size)
+    lines, row = [], ""
+    for word in text.split():
+        candidate = (row + " " + word).strip()
+        if row and face.getlength(candidate) > width * 0.91:
+            lines.append(row)
+            row = ""
+        for char in word:
+            if face.getlength(row + char) > width * 0.91:
+                lines.append(row)
+                row = ""
+            row += char
+        row += " "
+    lines.append(row)
+    label = "\n".join(line.strip() for line in lines)
+    draw = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    x, y, right, bottom = draw.multiline_textbbox((0, 0), label, font=face)
+    gap = max(3, size // 4)
+    img = Image.new(
+        "RGBA", (right - x + 2 * gap, bottom - y + 2 * gap), (9, 11, 14, 224)
+    )
+    ImageDraw.Draw(img).multiline_text(
+        (gap - x, gap - y), label, font=face, fill="white", align="center"
+    )
+    img.save(path)
+
+
+def video_filters(vf, row, captions, root):
+    # Only caption bitmaps created locally are passed to FFmpeg.
+    args, graph = [], ["[0:v:0]" + vf + "[base0]"]
+    start = row["start_frame"]
+    for first, last, path in captions:
+        if first >= start + row["frames"] or last <= start:
+            continue
+        i = len(graph)
+        args.extend(["-i", str(path)])
+        graph.append(
+            f"[base{i - 1}][{i}:v]overlay=(W-w)/2:H*0.92-h:"
+            f"enable='between(n,{max(0, first - start)},{last - start - 1})'[base{i}]"
+        )
+    if not args:
+        return ["-map", "0:v:0", "-vf", vf]
+    script = root / "layers.txt"
+    script.write_text(";".join(graph), encoding="ascii")
+    return args + [
+        "-filter_complex_threads",
+        "1",
+        "-filter_complex_script",
+        str(script),
+        "-map",
+        f"[base{len(graph) - 1}]",
+    ]
+
+
+def sound_tracks(base, lanes, source, root, report):
+    # Assemble each lane sequentially, with silence in the gaps. At most two
+    # stereo PCM files are read concurrently, even for a 100-clip timeline.
+    fps, frames = report["fps"], report["total_frames"]
+    stride = (48000 // fps) * 4
+    args = []
+    count = 0
+    for lane in lanes:
+        if not lane:
+            continue
+        count += 1
+        pcm = root / f"lane{count}.pcm"
+        part = root / "part.pcm"
+        with pcm.open("wb") as dst:
+            dst.truncate(frames * stride)
+            for clip in lane:
+                start, end = bounds(clip, fps)
+                if start >= frames:
+                    break
+                path = media_path(source, clip["src"])
+                samples = (min(end, frames) - start) * (48000 // fps)
+                command(
+                    base
+                    + [
+                        "-protocol_whitelist",
+                        "file",
+                        "-ss",
+                        str(clip.get("offset", 0)),
+                        "-i",
+                        str(path),
+                        "-map",
+                        "0:a:0",
+                        "-af",
+                        f"aresample=48000,atrim=end_sample={samples},volume={clip.get('gain', 1)}",
+                        "-ac",
+                        "2",
+                        "-f",
+                        "s16le",
+                        str(part),
+                    ]
+                )
+                dst.seek(start * stride)
+                with part.open("rb") as stream:
+                    shutil.copyfileobj(stream, dst)
+        args.extend(["-f", "s16le", "-ar", "48000", "-ac", "2", "-i", str(pcm)])
+    args.extend(["-map", "0:v:0"])
+    if count == 2:
+        args.extend(
+            [
+                "-filter_complex",
+                "[1:a][2:a]amix=inputs=2:normalize=0[mix]",
+                "-map",
+                "[mix]",
+            ]
+        )
+    else:
+        args.extend(["-map", "1:a:0"])
+    return args + ["-c:a", "aac", "-ar", "48000"]
+
+
 def render(source, destination, draft=False, font=None, replace=False):
     report, data, paths, audio = plan(source, draft)
     out = Path(destination).resolve()
@@ -189,6 +369,12 @@ def render(source, destination, draft=False, font=None, replace=False):
     base = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-xerror", "-y"]
     with tempfile.TemporaryDirectory(dir=out.parent) as temp:
         root = Path(temp)
+        captions = []
+        if data["format"] == "videpm/2":
+            for n, title in enumerate(data["titles"]):
+                path = root / f"subtitle{n}.png"
+                subtitle(title["text"], w, path, font)
+                captions.append((*bounds(title, fps), path))
         playlist = []
         for i, row in enumerate(report["timeline"]):
             src = paths[i]
@@ -211,9 +397,11 @@ def render(source, destination, draft=False, font=None, replace=False):
                 [] if row["kind"] == "video" else ["-loop", "1", "-framerate", str(fps)]
             )
             clip = root / f"clip{i}.mp4"
+            offset = math.floor(data["scenes"][i].get("offset", 0) * fps + 0.5)
             vf = (
                 f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,"
-                f"setsar=1,fps={fps},tpad=stop_mode=clone:stop={row['frames']},format=yuv420p"
+                f"setsar=1,fps={fps},tpad=stop_mode=clone:stop={offset + row['frames']},"
+                f"trim=start_frame={offset},setpts=PTS-STARTPTS,format=yuv420p"
             )
             command(
                 base
@@ -223,11 +411,10 @@ def render(source, destination, draft=False, font=None, replace=False):
                     "file",
                     "-i",
                     str(src),
-                    "-map",
-                    "0:v:0",
+                ]
+                + video_filters(vf, row, captions, root)
+                + [
                     "-an",
-                    "-vf",
-                    vf,
                     "-frames:v",
                     str(row["frames"]),
                     "-c:v",
@@ -250,7 +437,11 @@ def render(source, destination, draft=False, font=None, replace=False):
         result = root / "result.mp4"
         args = base + ["-f", "concat", "-safe", "1", "-i", str(listing)]
         length = report["total_frames"] / fps
-        if audio:
+        if isinstance(audio, list):
+            args += sound_tracks(
+                base, audio, Path(source).resolve().parent, root, report
+            )
+        elif audio:
             args += [
                 "-protocol_whitelist",
                 "file",

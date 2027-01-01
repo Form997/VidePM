@@ -1,6 +1,6 @@
 # VidePM
 
-Dựng video ngắn trên máy cá nhân từ thẻ chữ tiếng Việt, ảnh và đoạn phim. Mở **index.html** trong trình duyệt để xếp cảnh, xem trước từng ảnh hoặc phim đã chọn và lưu kế hoạch. Trình xuất dùng Python, Pillow và FFmpeg. Sau khi cài đặt, cả hai phần hoạt động ngoại tuyến.
+Dựng video ngắn trên máy cá nhân từ thẻ chữ tiếng Việt, ảnh và đoạn phim. Mở **index.html** trong trình duyệt để dựng trên bốn rãnh, phát thử toàn bộ timeline và lưu dự án. Trình xuất dùng Python, Pillow và FFmpeg. Sau khi cài đặt, cả hai phần hoạt động ngoại tuyến.
 
 ## Bài thực hành đầu tiên
 
@@ -26,10 +26,46 @@ Chọn phông hỗ trợ tiếng Việt bằng `--font duong-dan.ttf` nếu máy
 ## Từ bảng dựng đến bàn giao
 
 1. Mở JSON mẫu. Thêm một ảnh đã được phép sử dụng và di chuyển ảnh lên trước cảnh hai. Đừng đổi tên ảnh sau khi lưu kế hoạch.
-2. Chọn kiểu dọc, vuông hoặc ngang. Tùy chọn thời lượng từng cảnh và một tệp âm thanh chung. Chọn **Lưu JSON** trước khi đóng trình duyệt.
-3. Chép JSON và tư liệu gốc vào cùng thư mục. Khi mở lại, trình duyệt chỉ hiện tên tư liệu để tránh tự đọc tệp trên máy. Trình xuất đọc các đường dẫn tương đối bên trong thư mục dự án.
+2. Chọn kiểu dọc, vuông hoặc ngang. Chỉnh thời lượng từng cảnh, thêm chữ phủ và âm thanh nếu cần. Chọn **Lưu JSON** trước khi đóng trình duyệt.
+3. Chép JSON và tư liệu gốc vào cùng thư mục. Khi mở lại, chọn clip và dùng **Liên kết lại tệp** trong Thuộc tính để nghe hoặc xem lại. Trình duyệt chỉ dùng các tệp bạn chọn. Trình xuất đọc các đường dẫn tương đối bên trong thư mục dự án.
 4. Chạy `python videpm.py du-an.json --draft -o xem-02.mp4`. Bỏ tham số `-o` để kiểm tra đường dẫn và kế hoạch khung. Lỗi đọc nội dung ảnh, phim hoặc âm thanh được phát hiện ở bước xuất.
 5. Lưu kế hoạch, phông được phép phân phối, tư liệu, báo cáo JSON và video trong hồ sơ dự án riêng. Chỉ chia sẻ sau khi kiểm tra quyền sử dụng. Không đẩy tư liệu riêng lên Git.
+
+## Bàn dựng đa rãnh
+
+Mở trực tiếp `index.html` cạnh `board.css`, `timeline.js` và `board.js`. Web không cần máy chủ, mạng, thư viện ngoài hoặc WebGL. Trên màn hình hẹp, chọn Tư liệu, Xem trước hoặc Thuộc tính phía trên timeline. Bấm dấu hỏi để xem hướng dẫn.
+
+- **Hình chính** nối các cảnh theo thứ tự. Nhập tệp để thêm cảnh hoặc kéo từ thư viện đến vị trí chèn. Kéo thân clip để đổi thứ tự. Kéo mép để đổi độ dài. Với phim, kéo mép trái về sau sẽ bỏ qua phần đầu của tệp. Clip phim mới mặc định dài 3 giây.
+- **Chữ phủ** hiện trên hình trong khoảng đã chọn. Dùng Văn bản để thêm thẻ chữ toàn khung hoặc chữ phủ. Hai loại có vai trò khác nhau.
+- **Âm thanh 1 và 2** phát cùng nhau. Có thể kéo clip giữa hai rãnh, thay đổi điểm vào và âm lượng riêng. Để tránh quá tải khi trộn hai nguồn lớn, giảm âm lượng từng clip. Nút loa chỉ tác động lúc nghe thử. Dạng sóng lấy từ tệp đã liên kết, tối đa 90 giây và 8 MB nếu trình duyệt giải mã được.
+- **Đầu phát** hiển thị phút, giây, khung. Kéo trên thước để tua. Chọn clip rồi bấm Cắt tại một khung bên trong. Tắt biểu tượng nam châm để kéo chính xác hơn. Bật lại để hút về đầu phát hoặc các mép gần đó. Khi clip quá hẹp, phóng to để hiện tay nắm. Dùng nút vừa timeline để thu về toàn cảnh.
+
+| Phím | Thao tác |
+|---|---|
+| Space, ←, → | Phát hoặc dừng, lùi hoặc tiến một khung |
+| Home, End | Về đầu hoặc khung cuối |
+| Ctrl+B, Delete | Cắt clip đang chọn, xóa clip |
+| Ctrl+Z, Ctrl+Shift+Z | Hoàn tác, làm lại trong phiên, tối đa 80 bước |
+| Ctrl+S, Ctrl + cuộn chuột | Tải JSON, thu phóng trên timeline |
+
+Chiều dài phim bằng tổng số khung của rãnh hình. Các clip chữ và âm thanh giữ thời điểm riêng khi thay đổi thứ tự hình. Phần vượt cuối phim có nền đỏ và vẫn được lưu trong JSON. Chỉ phần nằm trong phim được phát và xuất. Mỗi rãnh hỗ trợ tối đa 100 clip, không cho hai clip cùng rãnh chồng lên nhau. JSON tối đa 1 MB. Tệp âm thanh gốc, ảnh và phim nằm ngoài JSON. Chọn **Lưu JSON** trước khi đóng trang.
+
+### Tương thích
+
+Dự án `videpm/1` vẫn được đọc và lưu theo cấu trúc cũ khi nội dung biểu diễn được bằng một chuỗi cảnh và một tệp tiếng chung. Âm thanh chung tự theo độ dài phim. Khi dùng chữ phủ, điểm vào phim khác 0 hoặc bố trí âm thanh riêng, web lưu `videpm/2`. Bản này cần `videpm.py` đi kèm để xuất. Sau khi chuyển định dạng, rãnh tiếng có thời lượng riêng. Cả hai định dạng đều dùng giây, thời điểm và độ dài được làm tròn đến khung gần nhất.
+
+Ví dụ JSON có chữ phủ và hai rãnh âm thanh trống, chạy được mà không cần tệp tư liệu.
+
+```json
+{
+  "format": "videpm/2", "preset": "ngang", "fps": 24,
+  "scenes": [{"kind":"title", "text":"Buổi sớm bên sông", "seconds":4}],
+  "titles": [{"kind":"title", "text":"Miền Tây", "start":1, "seconds":2}],
+  "a1": [], "a2": []
+}
+```
+
+Mỗi phần tử của `a1` hoặc `a2` có dạng `{"kind":"audio","src":"loi.wav","start":0,"seconds":2,"offset":1,"gain":0.8}`. Sắp xếp các phần tử theo `start` tăng dần. `offset` là điểm bắt đầu đọc trong nguồn âm thanh hoặc phim, mặc định 0. `gain` từ 0 đến 1, mặc định 1. Trình duyệt có thể thiếu bộ giải mã cho một số tệp. Kiểm tra bản nháp bằng FFmpeg để duyệt chữ, nhịp và tiếng.
 
 ### Ví dụ định dạng videpm/1
 
