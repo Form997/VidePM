@@ -46,6 +46,17 @@ def save(page):
     return json.loads(project.read_text(encoding="utf8"))
 
 
+def load_demo(page):
+    # File.text() completes after the file input event. Wait for the new
+    # project before measuring clips or importing another asset.
+    page.set_input_files("#open", root / "demo.json")
+    expect(page.locator("#name")).to_have_value("Dự án chưa đặt tên")
+    expect(page.locator(".clip")).to_have_count(2)
+    expect(page.locator(visual).first).to_be_visible()
+    expect(page.locator("#total")).to_contain_text("132")
+    expect(page.locator('[data-tab="visual"]')).to_have_attribute("aria-pressed", "true")
+
+
 def open_board(width):
     page = browser.new_page(
         viewport={"width": width, "height": 844},
@@ -61,9 +72,7 @@ def open_board(width):
     )
     page.on("dialog", lambda d: d.accept())
     page.goto(Path(os.getenv("BOARD_PATH", root / "index.html")).resolve().as_uri())
-    page.set_input_files("#open", root / "demo.json")
-    expect(page.locator(".clip")).to_have_count(2)
-    expect(page.locator("#total")).to_contain_text("132")
+    load_demo(page)
     return page
 
 
@@ -131,7 +140,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as directory:
     page.fill("#audio", "")
     page.press("#audio", "Tab")
     expect(page.locator(audio1)).to_have_count(0)
-    page.set_input_files("#open", root / "demo.json")
+    load_demo(page)
     page.set_input_files("#asset", picture)
     page.locator(".tile").drag_to(
         page.locator(visual).first, target_position={"x": 20, "y": 15}
@@ -140,7 +149,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as directory:
     assert save(page)["scenes"][0]["src"] == "demo.png"
     page.keyboard.press("Delete")
     expect(page.locator(visual)).to_have_count(3)
-    page.set_input_files("#open", root / "demo.json")
+    load_demo(page)
     print("PASS legacy common audio round-trip, drag from library, Delete")
     width = page.locator(visual).first.bounding_box()["width"]
     drag(page, visual, width * 1.35)
@@ -226,7 +235,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as directory:
             ],
             check=True,
         )
-        page.set_input_files("#open", root / "demo.json")
+        load_demo(page)
         page.set_input_files("#asset", temp / "clip.webm")
         video = page.locator("#visual video")
         expect(video).to_have_js_property("readyState", 4)
