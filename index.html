@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob: data:; img-src 'self' blob: data:"
+    />
+    <title>VidePM · Bàn dựng ngoại tuyến</title>
+    <link rel="stylesheet" href="board.css" />
+  </head>
+  <body>
+    <header>
+      <h1>
+        <svg viewBox="0 0 32 32" fill="currentColor">
+          <path d="M1 6h8l8 14-4 7zM12 6h8l3 5-4 7zM23 6h8L19 27h-4l6-11 4-7z" /></svg
+        >VidePM
+      </h1>
+      <span class="offline"><i></i>Ngoại tuyến</span>
+      <input id="name" aria-label="Tên dự án" maxlength="80" />
+      <button id="new" data-icon="new" title="Dự án mới">Mới</button>
+      <label tabindex="0" class="btn" data-icon="folder"
+        >Mở JSON<input hidden id="open" type="file" accept=".json"
+      /></label>
+      <button id="save" class="primary" data-icon="save">Lưu JSON</button>
+      <button data-icon="help" id="help" title="Hướng dẫn và xuất MP4"></button>
+    </header>
+    <nav>
+      <button data-pane="library">Tư liệu</button><button data-pane="player">Xem trước</button
+      ><button data-pane="inspector">Thuộc tính</button>
+    </nav>
+    <main data-show="player">
+      <section id="library">
+        <div class="tabs">
+          <button data-tab="visual" data-icon="image">Tư liệu</button
+          ><button data-tab="title" data-icon="text">Văn bản</button
+          ><button data-tab="sound" data-icon="sound">Âm thanh</button>
+        </div>
+        <div class="scroll">
+          <label tabindex="0" class="btn import" data-icon="plus"
+            >Nhập tư liệu<input
+              hidden
+              type="file"
+              multiple
+              id="asset"
+              accept=".png,.jpg,.jpeg,.webp,.mp4,.mov,.webm,.mkv,.wav,.ogg,.m4a,.mp3,.flac"
+          /></label>
+          <div id="bin"></div>
+        </div>
+      </section>
+      <section id="player">
+        <div class="bar">
+          <h2>Xem trước</h2>
+          <span id="resolution"></span
+          ><button data-icon="expand" id="expand" title="Toàn màn hình"></button>
+        </div>
+        <div id="monitor">
+          <div id="screen">
+            <div id="visual"></div>
+            <div id="overlay"></div>
+          </div>
+        </div>
+        <div class="transport">
+          <div><output id="time"></output> <span id="end"></span></div>
+          <div>
+            <button id="prev" data-icon="prev" title="Lùi một khung (←)"></button
+            ><button id="play" data-icon="play" title="Phát / Dừng (Space)"></button
+            ><button id="next" data-icon="next" title="Tiến một khung (→)"></button>
+          </div>
+          <div><button id="mute" data-icon="volume" title="Tắt / bật âm xem trước"></button></div>
+        </div>
+      </section>
+      <section id="inspector">
+        <div class="bar">
+          <h2>Thuộc tính</h2>
+          <span id="kind"></span>
+        </div>
+        <div class="scroll">
+          <label><span id="caption"></span><input id="text" autocomplete="off" /></label>
+          <div class="pair">
+            <label>Bắt đầu (s)<input id="start" type="number" min="0" step="any" /></label>
+            <label>Thời lượng (s)<input id="seconds" type="number" min="0" step="any" /></label>
+          </div>
+          <label id="offsetField"
+            >Điểm vào tệp (s)<input id="offset" type="number" min="0" step="any"
+          /></label>
+          <label id="gainField">Âm lượng (%)<input id="gain" type="number" min="0" max="100" /></label>
+          <div class="pair" id="order">
+            <button id="up" data-icon="left">Trước</button
+            ><button id="down" data-icon="right">Sau</button>
+          </div>
+          <label tabindex="0" class="btn" id="linkField" data-icon="link"
+            >Liên kết lại tệp<input hidden type="file" id="link"
+          /></label>
+          <hr />
+          <h2>Thiết lập dự án</h2>
+          <div class="pair">
+            <label
+              >Tỉ lệ<select id="preset">
+                <option value="doc">Dọc 9∶16</option>
+                <option value="vuong">Vuông 1∶1</option>
+                <option value="ngang">Ngang 16∶9</option>
+              </select></label
+            >
+            <label
+              >Khung hình<select id="fps">
+                <option value="24">24 fps</option>
+                <option value="25">25 fps</option>
+                <option value="30">30 fps</option>
+                <option value="60">60 fps</option>
+              </select></label
+            >
+          </div>
+          <div id="total"></div>
+        </div>
+      </section>
+    </main>
+    <section id="timeline">
+      <div class="tools">
+        <button id="undo" data-icon="undo" title="Hoàn tác (Ctrl+Z)"></button>
+        <button id="redo" data-icon="redo" title="Làm lại (Ctrl+Shift+Z)"></button>
+        <i></i>
+        <button id="split" data-icon="cut" title="Cắt tại đầu phát (Ctrl+B)"><span>Cắt</span></button>
+        <button id="duplicate" data-icon="copy" title="Nhân đôi clip"></button>
+        <button id="remove" data-icon="trash" title="Xóa clip (Delete)"></button>
+        <i></i>
+        <button
+          id="snap"
+          data-icon="magnet"
+          aria-pressed="true"
+          title="Hút vào đầu phát và mép clip"
+        ></button>
+        <div class="spacer"></div>
+        <button id="fit" data-icon="fit" title="Vừa timeline"></button>
+        <button id="minus" data-icon="minus" title="Thu nhỏ"></button>
+        <input aria-label="Thu phóng timeline" type="range" id="zoom" min="0" max="100" />
+        <button id="plus" data-icon="plus" title="Phóng to"></button>
+      </div>
+      <div class="tracks">
+        <div id="labels">
+          <div id="frame"></div>
+          <div data-icon="text">Chữ phủ</div>
+          <div data-icon="film">Hình chính</div>
+          <div data-icon="sound">Âm thanh 1</div>
+          <div data-icon="sound">Âm thanh 2</div>
+        </div>
+        <div id="viewport">
+          <div id="sheet">
+            <div id="ruler" role="slider" aria-label="Đầu phát" aria-valuemin="0" tabindex="0"></div>
+            <div class="lane" data-lane="titles"></div>
+            <div class="lane" data-lane="scenes"></div>
+            <div class="lane" data-lane="a1"></div>
+            <div class="lane" data-lane="a2"></div>
+            <div id="head"><i></i></div>
+            <div id="guide" hidden></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <div role="status" id="status"></div>
+    <dialog id="manual">
+      <form method="dialog"><button data-icon="close" title="Đóng"></button></form>
+      <h2>Dựng và xuất ngoại tuyến</h2>
+      <p>
+        Nhập ảnh, phim hoặc âm thanh. Kéo tư liệu xuống rãnh hoặc nhấn vào hình thu nhỏ để thêm. Dùng thẻ
+        Văn bản để chèn chữ phủ hoặc thẻ chữ toàn màn hình.
+      </p>
+      <p>
+        Kéo thước để tua, kéo thân clip để sắp xếp và kéo hai mép để cắt ngắn. Hình chính nối tiếp nhau.
+        Chữ và tiếng giữ mốc riêng, chỉ phát đến cuối rãnh hình. Phim dùng hình, âm thanh lấy từ hai rãnh
+        tiếng.
+      </p>
+      <p>
+        Space phát và dừng · ← → từng khung · Ctrl+B cắt · Ctrl+Z hoàn tác · Ctrl+Shift+Z làm lại ·
+        Delete xóa. Giữ Ctrl và cuộn trên timeline để thu phóng.
+      </p>
+      <p>
+        Lưu JSON trước khi đóng. Đặt tệp gốc cạnh JSON theo đường dẫn tương đối. Khi mở lại, chọn clip
+        rồi liên kết lại tư liệu để xem.
+      </p>
+      <p>
+        Xuất MP4 bằng Python, Pillow và FFmpeg trong thư mục dự án. Bỏ --draft để xuất đủ độ phân giải.
+      </p>
+      <code>python videpm.py du-an.json --draft -o xem.mp4</code>
+    </dialog>
+    <script src="timeline.js"></script>
+    <script src="board.js"></script>
+  </body>
+</html>
